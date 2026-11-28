@@ -65,7 +65,7 @@ def _cfg_int(cfg, key: str, default: int) -> int:
         return default
 
 
-PLUGIN_VERSION = "1.5.3"
+PLUGIN_VERSION = "1.5.4"
 
 
 class StatusSyncPlugin(Star):

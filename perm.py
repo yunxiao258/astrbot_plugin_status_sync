@@ -149,8 +149,9 @@ class PermissionMonitor:
     def load_cursor(self):
         try:
             with open(self._cursor_path(), "r", encoding="utf-8") as fh:
-                self._cursor = json.load(fh)
-        except (OSError, json.JSONDecodeError):
+                loaded = json.load(fh)
+            self._cursor = loaded if isinstance(loaded, dict) else {}
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
             self._cursor = {}
 
     def save_cursor(self):
@@ -275,8 +276,9 @@ class RuleManager:
         try:
             with open(self.config_file, "r", encoding="utf-8") as fh:
                 text = fh.read()
-            return json.loads(strip_jsonc_comments(text))
-        except (OSError, json.JSONDecodeError) as e:
+            loaded = json.loads(strip_jsonc_comments(text))
+            return loaded if isinstance(loaded, dict) else {}
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as e:
             logger.warning(f"读取 opencode 配置失败: {e}")
             return {}
 
