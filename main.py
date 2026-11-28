@@ -64,11 +64,14 @@ def _cfg_int(cfg, key: str, default: int) -> int:
         return default
 
 
+PLUGIN_VERSION = "1.5.1"
+
+
 @register(
     "astrbot_plugin_status_sync",
     "云晓",
     "同步电脑端 opencode / mimocode / openclaw 等程序运行状态",
-    "1.5.0",
+    PLUGIN_VERSION,
     repo="https://github.com/yunxiao258/astrbot_plugin_status_sync",
 )
 class StatusSyncPlugin(Star):
@@ -905,7 +908,7 @@ class StatusSyncPlugin(Star):
         machines = getattr(self.monitor, "machines", []) or []
         cur = self._get_status_store().load_status()
         return {
-            "version": "1.4.1",
+            "version": PLUGIN_VERSION,
             "status": "online",
             "metrics": {"监控机器": len(machines), "当前状态": (cur or {}).get("status", "默认"), "WS推送": "开" if self._ws else "关"},
             "actions": ["get_machines_status", "get_user_status"],
