@@ -89,8 +89,12 @@ class LocalConnector(BaseConnector):
         def _run():
             try:
                 r = subprocess.run(
-                    script, shell=True, capture_output=True,
-                    timeout=timeout, text=True, errors="replace",
+                    script,
+                    shell=True,
+                    capture_output=True,
+                    timeout=timeout,
+                    text=True,
+                    errors="replace",
                 )
                 return ((r.stdout or "") + (r.stderr or "")).strip()
             except subprocess.TimeoutExpired:
@@ -181,7 +185,7 @@ class SshConnector(BaseConnector):
                     ),
                     timeout=read_timeout,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 # 命令挂起：强制关闭通道与连接，避免线程泄漏
                 try:
                     channel = stdout.channel if hasattr(stdout, "channel") else None
@@ -190,7 +194,9 @@ class SshConnector(BaseConnector):
                 except Exception:  # noqa: BLE001
                     pass
                 await self.close()
-                logger.warning(f"SSH {self.host} 命令执行超时（{read_timeout}s），已断开")
+                logger.warning(
+                    f"SSH {self.host} 命令执行超时（{read_timeout}s），已断开"
+                )
                 return "[SSH 命令超时]"
             return (out + err).decode("utf-8", "replace").strip()
 
@@ -233,6 +239,7 @@ class WinrmConnector(BaseConnector):
 
     async def run(self, script: str, timeout: int = 30) -> str:
         async with self._lock:
+
             def _run():
                 s = self._ensure()
                 return s.run_ps(script)
@@ -243,10 +250,12 @@ class WinrmConnector(BaseConnector):
                 r = await asyncio.wait_for(
                     asyncio.to_thread(_run), timeout=read_timeout
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 # 强制重置会话，避免后续请求复用挂起会话
                 self._session = None
-                logger.warning(f"WinRM {self.host} 命令执行超时（{read_timeout}s），已重置会话")
+                logger.warning(
+                    f"WinRM {self.host} 命令执行超时（{read_timeout}s），已重置会话"
+                )
                 return "[WinRM 命令超时]"
             if r.status_code != 0:
                 err = r.std_err.decode("utf-8", "replace")[:200]
@@ -265,16 +274,14 @@ class HttpConnector(BaseConnector):
         self.token = resolve_secret(cfg.get("token", ""))
 
     async def fetch_status(self, timeout: int = 15) -> dict:
-        import requests
+        import httpx
 
         headers = {"User-Agent": "astrbot-status-sync"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
 
-        def _get():
-            return requests.get(f"{self.base_url}/status", headers=headers, timeout=timeout)
-
-        r = await asyncio.to_thread(_get)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            r = await client.get(f"{self.base_url}/status", headers=headers)
         r.raise_for_status()
         try:
             return r.json()

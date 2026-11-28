@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """status_sync WebSocket 推送模块测试：鉴权、客户端注册/移除、广播。
 
 不依赖真实网络：用假 WS 连接对象驱动 handler 逻辑。
@@ -130,6 +129,7 @@ class TestBroadcast(unittest.TestCase):
 
         async def send(data):
             raise RuntimeError("socket gone")
+
         dead.send = send
         hub._clients.add(dead)
 
@@ -145,6 +145,7 @@ class TestServerControl(unittest.TestCase):
     @staticmethod
     def _run(coro):
         return asyncio.run(coro)
+
     def test_available_flag(self):
         hub = WsHub(8765, "")
         self.assertTrue(hub.available)

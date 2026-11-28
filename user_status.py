@@ -70,6 +70,7 @@ def _parse_ts(ts, default=None):
 
 # ---------- 词库 ----------
 
+
 def build_words(extra_words) -> dict:
     """合并内置词库与配置扩展词库。
 
@@ -114,6 +115,7 @@ def fmt_duration(seconds) -> str:
 
 # ---------- 按天统计 ----------
 
+
 def split_by_day(start_dt: datetime, end_dt: datetime):
     """把 [start, end) 时间区间按自然日拆分。
 
@@ -134,7 +136,9 @@ def split_by_day(start_dt: datetime, end_dt: datetime):
     return segs
 
 
-def daily_stats(events, days: int = DEFAULT_REPORT_DAYS, now_dt: datetime | None = None) -> dict:
+def daily_stats(
+    events, days: int = DEFAULT_REPORT_DAYS, now_dt: datetime | None = None
+) -> dict:
     """按天统计各状态持续时长。
 
     events: [(datetime, 状态词), ...]（时间升序；脏数据由调用方过滤）
@@ -159,7 +163,9 @@ def daily_stats(events, days: int = DEFAULT_REPORT_DAYS, now_dt: datetime | None
         hour=0, minute=0, second=0, microsecond=0
     )
     window_start_str = window_start.strftime("%Y-%m-%d")
-    pts = [(dt, str(st).strip()) for dt, st in events if dt <= now_dt and str(st).strip()]
+    pts = [
+        (dt, str(st).strip()) for dt, st in events if dt <= now_dt and str(st).strip()
+    ]
     # 防御：乱序输入按时间排序，时间倒挂的段在下方跳过
     pts.sort(key=lambda p: p[0])
     result: dict[str, dict] = {}
@@ -217,6 +223,7 @@ def render_report(stats: dict, days: int) -> str:
 
 # ---------- 状态存储 ----------
 
+
 class StatusStore:
     """用户状态存储：当前状态 + 历史事件，独立 JSON 文件原子写。"""
 
@@ -243,7 +250,9 @@ class StatusStore:
             "source": str(data.get("source", "")),
         }
 
-    def set_status(self, status: str, source: str, ts: str | None = None) -> tuple[bool, dict | None]:
+    def set_status(
+        self, status: str, source: str, ts: str | None = None
+    ) -> tuple[bool, dict | None]:
         """写入当前状态（原子写）。
 
         返回 (是否实际变更, 变更前状态)。同状态连续写不重复写入、不产生新事件。
@@ -252,11 +261,14 @@ class StatusStore:
         prev = self.load_status()
         if prev and prev["status"] == status:
             return False, prev
-        _atomic_write_json(self.status_path, {
-            "status": status,
-            "updated_at": ts,
-            "source": source,
-        })
+        _atomic_write_json(
+            self.status_path,
+            {
+                "status": status,
+                "updated_at": ts,
+                "source": source,
+            },
+        )
         return True, prev
 
     # ---- 历史事件 ----
@@ -277,11 +289,13 @@ class StatusStore:
             st = ev.get("status")
             if dt is None or not st or not str(st).strip():
                 continue
-            events.append({
-                "ts": dt,
-                "status": str(st).strip(),
-                "source": str(ev.get("source", "")),
-            })
+            events.append(
+                {
+                    "ts": dt,
+                    "status": str(st).strip(),
+                    "source": str(ev.get("source", "")),
+                }
+            )
         events.sort(key=lambda e: e["ts"])
         return events
 
@@ -295,14 +309,19 @@ class StatusStore:
         events.append({"ts": dt, "status": str(status).strip(), "source": source})
         cutoff = datetime.now() - timedelta(days=self.keep_days)
         events = [e for e in events if e["ts"] >= cutoff]
-        _atomic_write_json(self.history_path, {"events": [
+        _atomic_write_json(
+            self.history_path,
             {
-                "ts": e["ts"].strftime("%Y-%m-%d %H:%M:%S"),
-                "status": e["status"],
-                "source": e["source"],
-            }
-            for e in events
-        ]})
+                "events": [
+                    {
+                        "ts": e["ts"].strftime("%Y-%m-%d %H:%M:%S"),
+                        "status": e["status"],
+                        "source": e["source"],
+                    }
+                    for e in events
+                ]
+            },
+        )
 
     # ---- 报表 ----
 
@@ -315,6 +334,7 @@ class StatusStore:
 
 # ---------- 通知去抖 ----------
 
+
 class NotifyDebounce:
     """状态变更通知去抖：同状态在窗口内只通知一次"""
 
@@ -322,8 +342,9 @@ class NotifyDebounce:
         self._last_status: str | None = None
         self._last_ts: float = 0.0
 
-    def should_notify(self, status: str, window: int = DEBOUNCE_SECONDS,
-                      now: float | None = None) -> bool:
+    def should_notify(
+        self, status: str, window: int = DEBOUNCE_SECONDS, now: float | None = None
+    ) -> bool:
         """是否应通知：同状态且距上次通知不足窗口秒 → False；否则记录并返回 True"""
         try:
             window = max(0, int(window))

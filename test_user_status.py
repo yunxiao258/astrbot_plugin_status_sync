@@ -34,8 +34,8 @@ from astrbot_plugin_status_sync.user_status import (  # noqa: E402
     split_by_day,
 )
 
-
 # ---------- 词库 ----------
+
 
 class TestWords(unittest.TestCase):
     def test_builtin_words(self):
@@ -63,7 +63,9 @@ class TestWords(unittest.TestCase):
 
     def test_build_words_dirty(self):
         words = build_words([None, " ", "", 123, "词:说明:多余"])
-        self.assertIn("词", words)  # 词:说明:多余 → 词/说明:多余（partition 只切第一个冒号）
+        self.assertIn(
+            "词", words
+        )  # 词:说明:多余 → 词/说明:多余（partition 只切第一个冒号）
         self.assertNotIn("", words)
         self.assertNotIn(" ", words)
 
@@ -78,6 +80,7 @@ class TestWords(unittest.TestCase):
 
 # ---------- 状态存储 ----------
 
+
 class TestStatusStore(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -87,7 +90,9 @@ class TestStatusStore(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_set_status_and_load(self):
-        changed, prev = self.store.set_status("在线", "default:GroupMessage:1", "2026-08-17 10:00:00")
+        changed, prev = self.store.set_status(
+            "在线", "default:GroupMessage:1", "2026-08-17 10:00:00"
+        )
         self.assertTrue(changed)
         self.assertIsNone(prev)
         cur = self.store.load_status()
@@ -141,13 +146,18 @@ class TestStatusStore(unittest.TestCase):
         t2 = (datetime.now() - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
         os.makedirs(os.path.dirname(self.store.history_path), exist_ok=True)
         with open(self.store.history_path, "w", encoding="utf-8") as fh:
-            json.dump({"events": [
-                {"ts": t1, "status": "在线", "source": "s1"},
-                {"ts": "坏时间", "status": "忙碌"},          # 脏时间戳过滤
-                {"ts": t2, "status": ""},  # 空状态过滤
-                {"ts": t2, "status": "离开"},  # 正常
-                "not a dict",                                # 非对象过滤
-            ]}, fh)
+            json.dump(
+                {
+                    "events": [
+                        {"ts": t1, "status": "在线", "source": "s1"},
+                        {"ts": "坏时间", "status": "忙碌"},  # 脏时间戳过滤
+                        {"ts": t2, "status": ""},  # 空状态过滤
+                        {"ts": t2, "status": "离开"},  # 正常
+                        "not a dict",  # 非对象过滤
+                    ]
+                },
+                fh,
+            )
         evs = self.store.load_events()
         self.assertEqual([e["status"] for e in evs], ["在线", "离开"])
 
@@ -159,14 +169,17 @@ class TestStatusStore(unittest.TestCase):
         evs = self.store.load_events()
         # 91/100 天前的被裁剪，只剩 0/30 天的
         self.assertEqual(len(evs), 2)
-        self.assertEqual(evs[0]["ts"].strftime("%Y-%m-%d"),
-                         (now - timedelta(days=30)).strftime("%Y-%m-%d"))
+        self.assertEqual(
+            evs[0]["ts"].strftime("%Y-%m-%d"),
+            (now - timedelta(days=30)).strftime("%Y-%m-%d"),
+        )
 
     def test_keep_days_constant(self):
         self.assertEqual(KEEP_DAYS, 90)
 
 
 # ---------- 时长统计 ----------
+
 
 class TestDailyStats(unittest.TestCase):
     def test_basic(self):
@@ -193,11 +206,13 @@ class TestDailyStats(unittest.TestCase):
         st = daily_stats(evs, days=2, now_dt=now)
         d1, d2 = st["days"]
         self.assertEqual(d1["date"], "2026-08-16")
-        self.assertEqual(d1["total"], 3600)          # 23:00-24:00 在线 1h
+        self.assertEqual(d1["total"], 3600)  # 23:00-24:00 在线 1h
         self.assertEqual(d1["by_status"], {"在线": 3600})
         self.assertEqual(d1["longest_online"], 3600)
         self.assertEqual(d2["date"], "2026-08-17")
-        self.assertEqual(d2["by_status"], {"在线": 7200, "忙碌": 28800})  # 0-2点在线, 2-10点忙碌
+        self.assertEqual(
+            d2["by_status"], {"在线": 7200, "忙碌": 28800}
+        )  # 0-2点在线, 2-10点忙碌
         self.assertEqual(d2["longest_online"], 7200)
         self.assertEqual(d2["total"], 36000)
 
@@ -207,7 +222,7 @@ class TestDailyStats(unittest.TestCase):
         evs = [(datetime(2026, 8, 16, 22, 30, 0), "在线")]
         st = daily_stats(evs, days=2, now_dt=now)
         d1, d2 = st["days"]
-        self.assertEqual(d1["by_status"], {"在线": 5400})   # 22:30-24:00
+        self.assertEqual(d1["by_status"], {"在线": 5400})  # 22:30-24:00
         self.assertEqual(d2["by_status"], {"在线": 10800})  # 00:00-03:00
         self.assertEqual(d1["longest_online"], 5400)
         self.assertEqual(d2["longest_online"], 10800)
@@ -243,7 +258,7 @@ class TestDailyStats(unittest.TestCase):
         txt = render_report(daily_stats(evs, days=1, now_dt=now), 1)
         self.assertIn("在线时长报表", txt)
         self.assertIn("总时长", txt)
-        self.assertIn("50.0%", txt)   # 在线/忙碌各占一半
+        self.assertIn("50.0%", txt)  # 在线/忙碌各占一半
         self.assertIn("最长连续在线", txt)
 
     def test_fmt_duration(self):
@@ -260,14 +275,18 @@ class TestDailyStats(unittest.TestCase):
         self.assertEqual(len(segs), 2)
         self.assertEqual([s[0] for s in segs], ["2026-08-16", "2026-08-17"])
         # 同一天不拆分
-        self.assertEqual(len(split_by_day(
-            datetime(2026, 8, 17, 1, 0), datetime(2026, 8, 17, 2, 0))), 1)
+        self.assertEqual(
+            len(split_by_day(datetime(2026, 8, 17, 1, 0), datetime(2026, 8, 17, 2, 0))),
+            1,
+        )
         # 倒挂区间返回空
-        self.assertEqual(split_by_day(
-            datetime(2026, 8, 17, 2, 0), datetime(2026, 8, 17, 1, 0)), [])
+        self.assertEqual(
+            split_by_day(datetime(2026, 8, 17, 2, 0), datetime(2026, 8, 17, 1, 0)), []
+        )
 
 
 # ---------- 通知去抖 ----------
+
 
 class TestDebounce(unittest.TestCase):
     def test_same_status_within_window(self):
@@ -284,7 +303,9 @@ class TestDebounce(unittest.TestCase):
     def test_dirty_window(self):
         db = NotifyDebounce()
         db.should_notify("在线", "abc", now=1000.0)
-        self.assertFalse(db.should_notify("在线", None, now=1000 + DEBOUNCE_SECONDS - 1))
+        self.assertFalse(
+            db.should_notify("在线", None, now=1000 + DEBOUNCE_SECONDS - 1)
+        )
 
     def test_reset(self):
         db = NotifyDebounce()
@@ -294,6 +315,7 @@ class TestDebounce(unittest.TestCase):
 
 
 # ---------- 命令集成 ----------
+
 
 class FakeCfg:
     def __init__(self, **kw):
@@ -339,12 +361,14 @@ def make_plugin(cfg_extra=None, tmp_dir=None):
     from astrbot_plugin_status_sync.main import StatusSyncPlugin
     from astrbot_plugin_status_sync.monitor import Monitor
 
-    cfg = FakeCfg(**{
-        "enabled": True,
-        "machines_config_file": "data/machines.json",
-        "status_file": "data/status_sync.json",
-        **(cfg_extra or {}),
-    })
+    cfg = FakeCfg(
+        **{
+            "enabled": True,
+            "machines_config_file": "data/machines.json",
+            "status_file": "data/status_sync.json",
+            **(cfg_extra or {}),
+        }
+    )
     plugin = StatusSyncPlugin.__new__(StatusSyncPlugin)
     plugin.cfg = cfg
     plugin.plugin_dir = tmp_dir if tmp_dir else _PLUGIN_DIR
@@ -422,10 +446,13 @@ class TestStatusCommands(unittest.TestCase):
         self.assertIn("在线时长报表", t)
 
     def test_notify_push(self):
-        plugin = make_plugin({
-            "notify_enabled": True,
-            "notify_targets": "default:GroupMessage:999",
-        }, tmp_dir=self.tmp.name)
+        plugin = make_plugin(
+            {
+                "notify_enabled": True,
+                "notify_targets": "default:GroupMessage:999",
+            },
+            tmp_dir=self.tmp.name,
+        )
         self.run_cmd(plugin, "status set 忙碌")
         self.assertEqual(len(plugin.context.sent), 1)
         umo, chain = plugin.context.sent[0]
@@ -461,7 +488,9 @@ class TestStatusCommands(unittest.TestCase):
 
     def test_status_history_and_lifecycle(self):
         import inspect
+
         from astrbot_plugin_status_sync.main import StatusSyncPlugin
+
         self.assertTrue(inspect.iscoroutinefunction(StatusSyncPlugin.initialize))
         self.assertTrue(inspect.iscoroutinefunction(StatusSyncPlugin.terminate))
 
@@ -480,6 +509,7 @@ class TestStatusCommands(unittest.TestCase):
             plugin.cfg = {"enabled": False}
             await plugin.initialize()
             await plugin.terminate()
+
         self._loop(run_lifecycle())
 
 

@@ -12,9 +12,9 @@ import tempfile
 _PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(_PLUGIN_DIR))
 
-from astrbot_plugin_status_sync.main import StatusSyncPlugin
-from astrbot_plugin_status_sync.monitor import Monitor
-from astrbot_plugin_status_sync.perm import PermissionMonitor, RuleManager
+from astrbot_plugin_status_sync.main import StatusSyncPlugin  # noqa: E402
+from astrbot_plugin_status_sync.monitor import Monitor  # noqa: E402
+from astrbot_plugin_status_sync.perm import PermissionMonitor, RuleManager  # noqa: E402
 
 PASS = 0
 FAIL = 0
@@ -70,19 +70,21 @@ class FakeEvent:
 
 
 def make_plugin(cfg_extra=None):
-    cfg = FakeCfg(**{
-        "machines_config_file": "data/machines.json",
-        "status_file": "data/status_sync.json",
-        "enabled": True,
-        "poll_interval_minutes": 30,
-        "report_enabled": True,
-        "report_groups": "",
-        "file_formats": "json,md,txt,csv",
-        "file_delivery": "text,file,local",
-        "file_detail": "summary",
-        "file_generate_timing": "manual,scheduled,on_change",
-        **(cfg_extra or {}),
-    })
+    cfg = FakeCfg(
+        **{
+            "machines_config_file": "data/machines.json",
+            "status_file": "data/status_sync.json",
+            "enabled": True,
+            "poll_interval_minutes": 30,
+            "report_enabled": True,
+            "report_groups": "",
+            "file_formats": "json,md,txt,csv",
+            "file_delivery": "text,file,local",
+            "file_detail": "summary",
+            "file_generate_timing": "manual,scheduled,on_change",
+            **(cfg_extra or {}),
+        }
+    )
     plugin = StatusSyncPlugin.__new__(StatusSyncPlugin)
     plugin.cfg = cfg
     plugin.plugin_dir = _PLUGIN_DIR
@@ -96,22 +98,35 @@ def make_plugin(cfg_extra=None):
 
 def test_error_branches():
     print("[错误分支]")
-    cfg = FakeCfg(machines_config_file="data/machines.json", status_file="data/status_sync.json")
+    cfg = FakeCfg(
+        machines_config_file="data/machines.json", status_file="data/status_sync.json"
+    )
     mon = Monitor(cfg, _PLUGIN_DIR)
 
     mon.machines = [{"name": "坏类型", "type": "alien", "targets": []}]
     import asyncio
 
     st = asyncio.run(mon.check_all())[0]
-    check("未知类型机器返回错误状态", st.get("ok") is False and "未知" in st.get("error", ""))
+    check(
+        "未知类型机器返回错误状态",
+        st.get("ok") is False and "未知" in st.get("error", ""),
+    )
 
-    mon.machines = [{
-        "name": "无凭据SSH", "type": "ssh", "os": "linux",
-        "host": "192.168.1.1", "username": "root",
-        "targets": [{"name": "opencode", "processes": ["opencode"]}],
-    }]
+    mon.machines = [
+        {
+            "name": "无凭据SSH",
+            "type": "ssh",
+            "os": "linux",
+            "host": "192.168.1.1",
+            "username": "root",
+            "targets": [{"name": "opencode", "processes": ["opencode"]}],
+        }
+    ]
     st = asyncio.run(mon.check_all())[0]
-    check("SSH 无凭据不崩溃且报错", st.get("ok") is False and "密码" in st.get("error", ""))
+    check(
+        "SSH 无凭据不崩溃且报错",
+        st.get("ok") is False and "密码" in st.get("error", ""),
+    )
 
 
 def test_command_dispatch():
@@ -127,7 +142,9 @@ def test_command_dispatch():
     plugin = make_plugin()
     t = asyncio.run(run_cmd(plugin, "机器状态"))
     check("裸命令返回概览", "机器状态概览" in t and "本机服务器" in t)
-    check("命令后记住会话", plugin._recent_sessions == ["default:GroupMessage:1234567890"])
+    check(
+        "命令后记住会话", plugin._recent_sessions == ["default:GroupMessage:1234567890"]
+    )
 
     t = asyncio.run(run_cmd(plugin, "/机器状态"))
     check("带斜杠命令返回概览", "机器状态概览" in t)
@@ -164,40 +181,58 @@ def test_command_dispatch():
     check("非白名单会话仍可查详情", "本机服务器" in t and "opencode" in t)
 
     # report：播报到配置的群（管理命令）
-    plugin = make_plugin({
-        "report_groups": "default:GroupMessage:1234567890",
-        "admin_umos": "default:GroupMessage:1234567890",
-    })
+    plugin = make_plugin(
+        {
+            "report_groups": "default:GroupMessage:1234567890",
+            "admin_umos": "default:GroupMessage:1234567890",
+        }
+    )
     t = asyncio.run(run_cmd(plugin, "机器状态 report"))
     check("report 播报成功", t == "已播报状态报告")
-    check("播报发送到目标群", len(plugin.context.sent) == 1
-          and plugin.context.sent[0][0] == "default:GroupMessage:1234567890")
+    check(
+        "播报发送到目标群",
+        len(plugin.context.sent) == 1
+        and plugin.context.sent[0][0] == "default:GroupMessage:1234567890",
+    )
 
     # file：生成状态文件并按配置送达（管理命令）
     with tempfile.TemporaryDirectory() as d:
-        plugin = make_plugin({
-            "status_file": os.path.join(d, "out", "status.json"),
-            "report_groups": "default:GroupMessage:1234567890",
-            "admin_umos": "default:GroupMessage:1234567890",
-        })
+        plugin = make_plugin(
+            {
+                "status_file": os.path.join(d, "out", "status.json"),
+                "report_groups": "default:GroupMessage:1234567890",
+                "admin_umos": "default:GroupMessage:1234567890",
+            }
+        )
         t = asyncio.run(run_cmd(plugin, "机器状态 file"))
         check("状态文件生成提示", "状态文件已生成" in t and "文件(json)" in t)
         check("状态文件存在", os.path.exists(os.path.join(d, "out", "status.json")))
-        text_msgs = [c for (_, c) in plugin.context.sent
-                     if all(hasattr(x, "text") for x in c.chain)]
-        file_msgs = [c for (_, c) in plugin.context.sent
-                     if any(hasattr(x, "file") for x in c.chain)]
-        check("文本消息送达", len(text_msgs) == 1 and "机器状态概览" in text_msgs[0].chain[0].text)
+        text_msgs = [
+            c
+            for (_, c) in plugin.context.sent
+            if all(hasattr(x, "text") for x in c.chain)
+        ]
+        file_msgs = [
+            c
+            for (_, c) in plugin.context.sent
+            if any(hasattr(x, "file") for x in c.chain)
+        ]
+        check(
+            "文本消息送达",
+            len(text_msgs) == 1 and "机器状态概览" in text_msgs[0].chain[0].text,
+        )
         check("文件消息送达", len(file_msgs) == 4)
         check("本地文件落盘", os.path.exists(os.path.join(d, "out", "status.md")))
 
     # file 带参数：仅 md + 全量（管理命令）
     with tempfile.TemporaryDirectory() as d:
-        plugin = make_plugin({
-            "status_file": os.path.join(d, "out", "status.json"),
-            "report_groups": "default:GroupMessage:1234567890",
-            "admin_umos": "default:GroupMessage:1234567890",
-        })
+        plugin = make_plugin(
+            {
+                "status_file": os.path.join(d, "out", "status.json"),
+                "report_groups": "default:GroupMessage:1234567890",
+                "admin_umos": "default:GroupMessage:1234567890",
+            }
+        )
         t = asyncio.run(run_cmd(plugin, "机器状态 file md full"))
         check("指定格式提示", "文件(md)" in t and "文件(json)" not in t)
         with open(os.path.join(d, "out", "status.md"), "r", encoding="utf-8") as fh:
@@ -216,55 +251,65 @@ def test_file_delivery():
 
     # 仅本地保存：不发送任何消息
     with tempfile.TemporaryDirectory() as d:
-        plugin = make_plugin({
-            "status_file": os.path.join(d, "out", "status.json"),
-            "file_delivery": "local",
-            "file_formats": "md",
-            "report_groups": "default:GroupMessage:1234567890",
-            "admin_umos": "default:GroupMessage:1234567890",
-        })
+        plugin = make_plugin(
+            {
+                "status_file": os.path.join(d, "out", "status.json"),
+                "file_delivery": "local",
+                "file_formats": "md",
+                "report_groups": "default:GroupMessage:1234567890",
+                "admin_umos": "default:GroupMessage:1234567890",
+            }
+        )
         t = asyncio.run(run_cmd(plugin, "机器状态 file"))
         check("仅本地提示", "已存本地" in t and "文件(" not in t)
         check("仅本地不发消息", plugin.context.sent == [])
 
     # 仅文本消息：不生成文件
-    plugin = make_plugin({
-        "file_delivery": "text",
-        "report_groups": "default:GroupMessage:1234567890",
-        "admin_umos": "default:GroupMessage:1234567890",
-    })
+    plugin = make_plugin(
+        {
+            "file_delivery": "text",
+            "report_groups": "default:GroupMessage:1234567890",
+            "admin_umos": "default:GroupMessage:1234567890",
+        }
+    )
     t = asyncio.run(run_cmd(plugin, "机器状态 file"))
     check("仅文本提示", "文本" in t and "已存本地" not in t)
     check("仅文本发一条消息", len(plugin.context.sent) == 1)
 
     # 关闭文件格式：提示未生成文件
-    plugin = make_plugin({
-        "file_formats": "",
-        "file_delivery": "file,local",
-        "report_groups": "default:GroupMessage:1234567890",
-        "admin_umos": "default:GroupMessage:1234567890",
-    })
+    plugin = make_plugin(
+        {
+            "file_formats": "",
+            "file_delivery": "file,local",
+            "report_groups": "default:GroupMessage:1234567890",
+            "admin_umos": "default:GroupMessage:1234567890",
+        }
+    )
     t = asyncio.run(run_cmd(plugin, "机器状态 file"))
     check("无格式提示", "未生成文件" in t)
 
     # 关闭状态文件输出开关：即使 file/local 送达也不生成文件
-    plugin = make_plugin({
-        "status_file_enabled": False,
-        "file_delivery": "file,local",
-        "file_formats": "md",
-        "report_groups": "default:GroupMessage:1234567890",
-        "admin_umos": "default:GroupMessage:1234567890",
-    })
+    plugin = make_plugin(
+        {
+            "status_file_enabled": False,
+            "file_delivery": "file,local",
+            "file_formats": "md",
+            "report_groups": "default:GroupMessage:1234567890",
+            "admin_umos": "default:GroupMessage:1234567890",
+        }
+    )
     t = asyncio.run(run_cmd(plugin, "机器状态 file"))
     check("关闭开关无文件提示", "文件(" not in t and "已存本地" not in t)
 
     # full 粒度文本送达（full 内容在播报消息中）
-    plugin = make_plugin({
-        "file_delivery": "text",
-        "file_detail": "full",
-        "report_groups": "default:GroupMessage:1234567890",
-        "admin_umos": "default:GroupMessage:1234567890",
-    })
+    plugin = make_plugin(
+        {
+            "file_delivery": "text",
+            "file_detail": "full",
+            "report_groups": "default:GroupMessage:1234567890",
+            "admin_umos": "default:GroupMessage:1234567890",
+        }
+    )
     asyncio.run(run_cmd(plugin, "机器状态 file"))
     gaps = [c for (_, c) in plugin.context.sent]
     full_text = "".join(x.text for x in gaps[0].chain if hasattr(x, "text"))
@@ -275,13 +320,15 @@ def make_perm_plugin(tmp_dir):
     """构造带权限管理能力的插件（注入 perm_rules/perm_monitor/serve）"""
     import asyncio
 
-    plugin = make_plugin({
-        "opencode_config_file": os.path.join(tmp_dir, "opencode.jsonc"),
-        "permission_report": True,
-        "permission_forward_level": "deny,ask",
-        "permission_check_interval_seconds": 30,
-        "permission_event_buffer": 30,
-    })
+    plugin = make_plugin(
+        {
+            "opencode_config_file": os.path.join(tmp_dir, "opencode.jsonc"),
+            "permission_report": True,
+            "permission_forward_level": "deny,ask",
+            "permission_check_interval_seconds": 30,
+            "permission_event_buffer": 30,
+        }
+    )
     plugin.perm_rules = RuleManager(os.path.join(tmp_dir, "opencode.jsonc"))
     plugin.perm_monitor = PermissionMonitor(plugin.cfg, _PLUGIN_DIR)
     plugin.serve = None
@@ -348,8 +395,6 @@ def test_encrypt_command():
     print("[加密串命令]")
     import asyncio
 
-    from astrbot_plugin_status_sync.secret import is_windows
-
     async def run_cmd(plugin, msg):
         ev = FakeEvent(msg)
         await plugin.status_cmd(ev)
@@ -370,6 +415,7 @@ def test_report_targets():
     import asyncio
 
     plugin = make_plugin({"report_groups": ""})
+
     async def remember(msg):
         await plugin._remember(FakeEvent(msg, session=str(i)))
 
@@ -404,4 +450,3 @@ if __name__ == "__main__":
     test_disabled()
     print(f"\n===== 结果: {PASS} PASS / {FAIL} FAIL =====")
     sys.exit(1 if FAIL else 0)
-

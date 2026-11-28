@@ -16,7 +16,15 @@ import base64
 import ctypes
 import os
 import sys
-from ctypes import POINTER, Structure, byref, c_ubyte, c_ulong, cast, create_string_buffer
+from ctypes import (
+    POINTER,
+    Structure,
+    byref,
+    c_ubyte,
+    c_ulong,
+    cast,
+    create_string_buffer,
+)
 
 
 class DATA_BLOB(Structure):
@@ -105,7 +113,7 @@ def clean_host(host: str) -> str:
     lowered = h.lower()
     for scheme in ("ssh://", "http://", "https://", "winrm://"):
         if lowered.startswith(scheme):
-            h = h[len(scheme):]
+            h = h[len(scheme) :]
             break
     if "/" in h:
         h = h.split("/", 1)[0]

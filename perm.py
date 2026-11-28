@@ -111,6 +111,7 @@ def parse_eval_line(line: str, source: str = "") -> PermEvent | None:
 
 # ---------------- 日志监控 ----------------
 
+
 def _tail_new_lines(path: str, offset: int) -> tuple[list[str], int]:
     """从 offset 字节开始读取文件新增行，返回 (新行列表, 新偏移)。
     文件被轮转（变小）时从头读。"""
@@ -206,7 +207,7 @@ class PermissionMonitor:
         if events:
             self._buffer.extend(events)
             max_buf = max(30, int(self.cfg.get("permission_event_buffer", 30)))
-            del self._buffer[: -max_buf]
+            del self._buffer[:-max_buf]
             self.save_cursor()
         return events
 
@@ -343,7 +344,7 @@ class RuleManager:
         for line in body.splitlines():
             m = re.search(r'"([^"]+)"\s*:', line)
             key = m.group(1) if m else None
-            if key in by_key and by_key[key]:
+            if by_key.get(key):
                 # 块注释保持原缩进，行注释跟随键缩进
                 for c in by_key.pop(key):
                     out_lines.append(c)
@@ -373,7 +374,11 @@ class RuleManager:
             data["permission"] = perm
         cur = perm.get(tool)
         if not isinstance(cur, dict):
-            base = cur if isinstance(cur, str) and cur in ("allow", "ask", "deny") else None
+            base = (
+                cur
+                if isinstance(cur, str) and cur in ("allow", "ask", "deny")
+                else None
+            )
             cur = {}
             if base:
                 cur["*"] = base
@@ -413,7 +418,9 @@ class RuleManager:
         data = self.load()
         perm = data.get("permission")
         if not perm:
-            return "当前无自定义规则（使用 opencode 默认权限）\n配置: " + self.config_file
+            return (
+                "当前无自定义规则（使用 opencode 默认权限）\n配置: " + self.config_file
+            )
         lines = ["当前权限规则:"]
         for tool, rule in perm.items():
             if isinstance(rule, dict):
@@ -450,7 +457,11 @@ def parse_sse_event(event: str, data: str) -> PermRequest | None:
     etype = event or payload.get("type", "")
     if "permission.request" not in str(etype):
         return None
-    session_id = payload.get("sessionID") or payload.get("session_id") or payload.get("sessionId")
+    session_id = (
+        payload.get("sessionID")
+        or payload.get("session_id")
+        or payload.get("sessionId")
+    )
     perm_id = (
         payload.get("permissionID")
         or payload.get("permission_id")
@@ -473,8 +484,12 @@ def parse_sse_event(event: str, data: str) -> PermRequest | None:
         or payload.get("title")
         or ""
     )
-    return PermRequest(session_id=str(session_id), permission_id=str(perm_id),
-                       tool=str(tool), detail=str(detail))
+    return PermRequest(
+        session_id=str(session_id),
+        permission_id=str(perm_id),
+        tool=str(tool),
+        detail=str(detail),
+    )
 
 
 class ServeClient:
@@ -485,35 +500,38 @@ class ServeClient:
         self.auth = None
         if username or password:
             import base64
+
             raw = f"{username or 'opencode'}:{password}".encode()
             self.auth = {"Authorization": "Basic " + base64.b64encode(raw).decode()}
         self.pending: dict[str, PermRequest] = {}
-        self._requests = None
+        self._client = None
 
-    def _get_requests(self):
-        if self._requests is None:
-            import requests
+    def _get_client(self):
+        if self._client is None:
+            import httpx
 
-            self._requests = requests
-        return self._requests
+            self._client = httpx.Client()
+        return self._client
 
     def probe(self) -> bool:
         """探测 serve 是否可用"""
         try:
-            r = self._get_requests().get(
+            r = self._get_client().get(
                 f"{self.base_url}/global/health", timeout=5, headers=self.auth
             )
             return r.status_code == 200
         except Exception:  # noqa: BLE001
             return False
 
-    def respond(self, permission_id: str, response: str, remember: bool = False) -> bool:
+    def respond(
+        self, permission_id: str, response: str, remember: bool = False
+    ) -> bool:
         """响应权限请求。response: once/always/reject"""
         req = self.pending.get(permission_id)
         if not req:
             return False
         try:
-            r = self._get_requests().post(
+            r = self._get_client().post(
                 f"{self.base_url}/session/{req.session_id}/permissions/{req.permission_id}",
                 json={"response": response, "remember": remember},
                 timeout=10,
@@ -554,27 +572,32 @@ class ServeClient:
             await asyncio.sleep(5)
 
     def _listen_once(self, on_request, loop):
-        r = self._get_requests().get(
-            f"{self.base_url}/global/event", stream=True, timeout=None, headers=self.auth
-        )
-        event = ""
-        data_lines = []
-        for raw in r.iter_lines(decode_unicode=True):
-            if raw is None:
-                continue
-            if raw.startswith("event:"):
-                event = raw[len("event:"):].strip()
-            elif raw.startswith("data:"):
-                data_lines.append(raw[len("data:"):].strip())
-            elif raw == "":
-                if event and data_lines:
-                    req = parse_sse_event(event, "\n".join(data_lines))
-                    if req:
-                        self.pending[req.permission_id] = req
-                        if loop is not None:
-                            # 投递到 AstrBot 主事件循环执行
-                            asyncio.run_coroutine_threadsafe(on_request(req), loop)
-                        else:
-                            asyncio.run(on_request(req))
-                event = ""
-                data_lines = []
+        import httpx
+
+        with (
+            httpx.Client(timeout=None) as client,
+            client.stream(
+                "GET", f"{self.base_url}/global/event", headers=self.auth
+            ) as r,
+        ):
+            event = ""
+            data_lines = []
+            for raw in r.iter_lines():
+                if raw is None:
+                    continue
+                if raw.startswith("event:"):
+                    event = raw[len("event:") :].strip()
+                elif raw.startswith("data:"):
+                    data_lines.append(raw[len("data:") :].strip())
+                elif raw == "":
+                    if event and data_lines:
+                        req = parse_sse_event(event, "\n".join(data_lines))
+                        if req:
+                            self.pending[req.permission_id] = req
+                            if loop is not None:
+                                # 投递到 AstrBot 主事件循环执行
+                                asyncio.run_coroutine_threadsafe(on_request(req), loop)
+                            else:
+                                asyncio.run(on_request(req))
+                    event = ""
+                    data_lines = []

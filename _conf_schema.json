@@ -77,7 +77,8 @@
   "ws_token": {
     "description": "WebSocket 访问令牌（客户端需 ws://host:port/?token=<令牌> 连接；留空则不鉴权，仅建议内网使用）",
     "type": "string",
-    "default": ""
+    "default": "",
+    "secret": true
   },
   "permission_report": {
     "description": "是否把权限事件转发到群（opencode 日志监控 + serve 请求转发）",
@@ -117,7 +118,8 @@
   "opencode_serve_password": {
     "description": "opencode serve HTTP Basic Auth 密码（可选）",
     "type": "string",
-    "default": ""
+    "default": "",
+    "secret": true
   },
   "machines_config_file": {
     "description": "机器配置 JSON 文件路径（相对插件数据目录 data/plugin_data/astrbot_plugin_status_sync/），文件不存在时使用内置默认配置",

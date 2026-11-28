@@ -81,7 +81,9 @@ def _match_process(name: str, cmdline: str, patterns) -> bool:
             continue
         if p.startswith("^"):
             try:
-                if re.search(p, name, re.I) or re.search(p, cmdline, re.I):
+                if re.search(p, name, re.IGNORECASE) or re.search(
+                    p, cmdline, re.IGNORECASE
+                ):
                     return True
             except re.error:
                 continue
@@ -95,8 +97,12 @@ def _run_cli_local(cmd: str, timeout: int) -> str:
     """本机执行 CLI 检测命令"""
     try:
         r = subprocess.run(
-            cmd, shell=True, capture_output=True,
-            timeout=timeout, text=True, errors="replace",
+            cmd,
+            shell=True,
+            capture_output=True,
+            timeout=timeout,
+            text=True,
+            errors="replace",
         )
         return ((r.stdout or "") + (r.stderr or "")).strip()[:2000]
     except subprocess.TimeoutExpired:
@@ -238,14 +244,20 @@ class Monitor:
             if mtype == "http":
                 return await self._check_http(machine, self._get_connector(machine))
             return {
-                "name": name, "type": mtype, "ok": False,
-                "error": f"未知机器类型 {mtype}", "ts": now_iso(),
+                "name": name,
+                "type": mtype,
+                "ok": False,
+                "error": f"未知机器类型 {mtype}",
+                "ts": now_iso(),
             }
         except Exception as e:  # noqa: BLE001
             logger.exception(f"检测机器 {name} 失败")
             return {
-                "name": name, "type": mtype, "ok": False,
-                "error": str(e), "ts": now_iso(),
+                "name": name,
+                "type": mtype,
+                "ok": False,
+                "error": str(e),
+                "ts": now_iso(),
             }
 
     # ---------- 状态变化检测 ----------
@@ -297,7 +309,11 @@ class Monitor:
         for p in psutil.process_iter(["pid", "name", "cmdline"]):
             try:
                 procs.append(
-                    (p.info["pid"], p.info["name"] or "", " ".join(p.info["cmdline"] or []))
+                    (
+                        p.info["pid"],
+                        p.info["name"] or "",
+                        " ".join(p.info["cmdline"] or []),
+                    )
                 )
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 continue
@@ -313,8 +329,11 @@ class Monitor:
             targets.append(entry)
         vm = psutil.virtual_memory()
         return {
-            "name": name, "type": "local", "ok": True,
-            "host": "本机", "ts": now_iso(),
+            "name": name,
+            "type": "local",
+            "ok": True,
+            "host": "本机",
+            "ts": now_iso(),
             "resources": {
                 "cpu": psutil.cpu_percent(interval=0.5),
                 "mem_total": vm.total,
@@ -328,9 +347,7 @@ class Monitor:
         import psutil
 
         tname = t.get("name", "?")
-        matches = [
-            m for m in procs if _match_process(m[1], m[2], t.get("processes"))
-        ]
+        matches = [m for m in procs if _match_process(m[1], m[2], t.get("processes"))]
         entry = {"name": tname, "running": bool(matches)}
         if matches:
             pid, pname, _ = matches[0]
@@ -365,7 +382,8 @@ class Monitor:
         for t in machine.get("targets", []):
             tname = t.get("name", "?")
             matches = [
-                p for p in data["processes"]
+                p
+                for p in data["processes"]
                 if _match_process(p["name"], p["cmdline"], t.get("processes"))
             ]
             entry = {"name": tname, "running": bool(matches)}
@@ -385,7 +403,8 @@ class Monitor:
                 path = lc.get("path", "")
                 n = int(lc.get("lines", 5))
                 script = (
-                    win_tail_script(path, n) if os_type.startswith("win")
+                    win_tail_script(path, n)
+                    if os_type.startswith("win")
                     else linux_tail_script(path, n)
                 )
                 try:
@@ -400,9 +419,13 @@ class Monitor:
                 entry["logs"] = entry["logs"][-5:]
             targets.append(entry)
         return {
-            "name": name, "type": machine.get("type"), "ok": True,
-            "host": machine.get("host", ""), "ts": now_iso(),
-            "resources": data["resources"], "targets": targets,
+            "name": name,
+            "type": machine.get("type"),
+            "ok": True,
+            "host": machine.get("host", ""),
+            "ts": now_iso(),
+            "resources": data["resources"],
+            "targets": targets,
         }
 
     @staticmethod
@@ -416,20 +439,25 @@ class Monitor:
             if start >= 0:
                 # 截取到最后一个 '}' 再解析，避免前导噪声/截断导致 ValueError
                 end = out.rfind("}")
-                candidate = out[start:] if end < 0 else out[start:end + 1]
+                candidate = out[start:] if end < 0 else out[start : end + 1]
                 try:
                     data = json.loads(candidate)
                 except (json.JSONDecodeError, ValueError):
                     data = None
         if not isinstance(data, dict):
-            return {"processes": [], "resources": {"cpu": 0, "mem_total": 0, "mem_used": 0}}
+            return {
+                "processes": [],
+                "resources": {"cpu": 0, "mem_total": 0, "mem_used": 0},
+            }
         processes = []
         for p in data.get("processes") or []:
-            processes.append({
-                "pid": p.get("pid"),
-                "name": str(p.get("name", "")),
-                "cmdline": str(p.get("cmdline", "")),
-            })
+            processes.append(
+                {
+                    "pid": p.get("pid"),
+                    "name": str(p.get("name", "")),
+                    "cmdline": str(p.get("cmdline", "")),
+                }
+            )
         mem_total = int(data.get("mem_total") or 0)
         mem_free = int(data.get("mem_free") or 0)
         try:
@@ -468,11 +496,13 @@ class Monitor:
             if section == "procs":
                 parts = ln.split(None, 2)
                 if len(parts) >= 2:
-                    procs.append({
-                        "pid": int(parts[0]),
-                        "name": parts[1],
-                        "cmdline": parts[2] if len(parts) > 2 else "",
-                    })
+                    procs.append(
+                        {
+                            "pid": int(parts[0]),
+                            "name": parts[1],
+                            "cmdline": parts[2] if len(parts) > 2 else "",
+                        }
+                    )
             elif section == "mem" and mem_line is None and ln.lower().startswith("mem"):
                 mem_line = ln
             elif section == "cpu" and cpu_line is None and ln.startswith("%Cpu"):
@@ -508,7 +538,11 @@ class Monitor:
         name = machine.get("name", "远程")
         data = await conn.fetch_status()
         return {
-            "name": name, "type": "http", "ok": True,
-            "host": machine.get("base_url", ""), "ts": now_iso(),
-            "http_data": data, "targets": [],
+            "name": name,
+            "type": "http",
+            "ok": True,
+            "host": machine.get("base_url", ""),
+            "ts": now_iso(),
+            "http_data": data,
+            "targets": [],
         }

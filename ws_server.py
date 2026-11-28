@@ -13,7 +13,8 @@ import secrets
 from astrbot.api import logger
 
 try:
-    import websockets  # noqa: F401
+    import websockets
+
     WEBSOCKETS_OK = True
 except ImportError:
     WEBSOCKETS_OK = False
@@ -47,7 +48,7 @@ class WsHub:
         for key in ("token=", "access_token="):
             idx = q.find(key)
             if idx >= 0:
-                val = q[idx + len(key):]
+                val = q[idx + len(key) :]
                 val = val.split("&")[0].strip()
                 return secrets.compare_digest(val, self.token)
         return False

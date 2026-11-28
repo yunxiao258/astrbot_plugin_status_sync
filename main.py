@@ -26,9 +26,9 @@ from datetime import datetime
 
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.all import MessageChain
-from astrbot.api.event import filter, AstrMessageEvent
+from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.message_components import File, Plain
-from astrbot.api.star import Context, Star, StarTools, register
+from astrbot.api.star import Context, Star, StarTools
 
 from .formatter import (
     format_detail,
@@ -47,6 +47,7 @@ from .user_status import (
     is_valid_word,
 )
 from .ws_server import WsHub
+
 try:
     from .hub_bridge import HUB_PROTOCOL_VERSION, emit_hub_event
 except ImportError:
@@ -64,24 +65,20 @@ def _cfg_int(cfg, key: str, default: int) -> int:
         return default
 
 
-PLUGIN_VERSION = "1.5.2"
+PLUGIN_VERSION = "1.5.3"
 
 
-@register(
-    "astrbot_plugin_status_sync",
-    "云晓",
-    "同步电脑端 opencode / mimocode / openclaw 等程序运行状态",
-    PLUGIN_VERSION,
-    repo="https://github.com/yunxiao258/astrbot_plugin_status_sync",
-)
 class StatusSyncPlugin(Star):
     HUB_PROTOCOL_VERSION = HUB_PROTOCOL_VERSION
+
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
         self.cfg = config
         self.plugin_dir = os.path.dirname(os.path.abspath(__file__))
         try:
-            self.data_root = os.path.abspath(str(StarTools.get_data_dir("astrbot_plugin_status_sync")))
+            self.data_root = os.path.abspath(
+                str(StarTools.get_data_dir("astrbot_plugin_status_sync"))
+            )
         except Exception:
             self.data_root = os.path.join(
                 os.path.dirname(os.path.dirname(self.plugin_dir)),
@@ -91,8 +88,11 @@ class StatusSyncPlugin(Star):
         os.makedirs(os.path.join(self.data_root, "data"), exist_ok=True)
         # 仅只读迁移历史旧版数据至 StarTools.get_data_dir()（data/plugin_data/<plugin_name>），所有写入均严格位于标准数据目录
         _legacy_data = os.path.join(self.plugin_dir, "data")
-        if os.path.isdir(_legacy_data) and os.path.abspath(_legacy_data) != os.path.join(self.data_root, "data"):
+        if os.path.isdir(_legacy_data) and os.path.abspath(
+            _legacy_data
+        ) != os.path.join(self.data_root, "data"):
             import shutil
+
             try:
                 for _fn in os.listdir(_legacy_data):
                     _sp = os.path.join(_legacy_data, _fn)
@@ -121,7 +121,9 @@ class StatusSyncPlugin(Star):
         )
         # 权限远程控制
         self.perm_monitor = PermissionMonitor(config, self.data_root)
-        cfg_file = config.get("opencode_config_file", "%USERPROFILE%/.config/opencode/opencode.jsonc")
+        cfg_file = config.get(
+            "opencode_config_file", "%USERPROFILE%/.config/opencode/opencode.jsonc"
+        )
         self.perm_rules = RuleManager(os.path.expandvars(os.path.expanduser(cfg_file)))
         serve_url = config.get("opencode_serve_url", "") or ""
         self.serve = (
@@ -254,13 +256,16 @@ class StatusSyncPlugin(Star):
         """配置扩展词库（extra_words），兼容逗号分隔字符串与 list"""
         return self._split_cfg("extra_words", "")
 
-    async def _handle_status_set(self, tokens: list[str], event: AstrMessageEvent) -> str:
+    async def _handle_status_set(
+        self, tokens: list[str], event: AstrMessageEvent
+    ) -> str:
         """快捷状态切换：/机器状态 set <状态词>（预设词或任意自定义词，无需审批）"""
         if len(tokens) < 2:
             cur = self._get_status_store().load_status()
             cur_txt = (
                 f"当前状态: {cur['status']}（更新于 {cur['updated_at']}）"
-                if cur else "当前无状态记录"
+                if cur
+                else "当前无状态记录"
             )
             return (
                 "用法: /机器状态 set <状态词>\n"
@@ -283,8 +288,7 @@ class StatusSyncPlugin(Star):
         )
         if not changed:
             return (
-                f"状态未变化，当前已是「{word}」"
-                f"（{prev.get('updated_at', '')} 设置）"
+                f"状态未变化，当前已是「{word}」（{prev.get('updated_at', '')} 设置）"
             )
         store.append_event(word, source)
         # 状态变更实时通知（notify_enabled 开启且配置目标时推送，去抖防重复）
@@ -303,7 +307,9 @@ class StatusSyncPlugin(Star):
             lines.append(
                 f"当前状态: {cur['status']}（更新于 {cur['updated_at']}，来源 {cur['source']}）"
             )
-        lines.append("用法: /机器状态 set <状态词>；/机器状态 report <N> 查看在线时长报表")
+        lines.append(
+            "用法: /机器状态 set <状态词>；/机器状态 report <N> 查看在线时长报表"
+        )
         return "\n".join(lines)
 
     async def _handle_status_report(self, tokens: list[str]) -> str:
@@ -378,7 +384,17 @@ class StatusSyncPlugin(Star):
             f"时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
         )
         await self._broadcast_to(targets, text)
-        emit_hub_event("astrbot_plugin_status_sync", "status_sync.status_changed", {"status": status, "source": source, "umo": targets[0] if targets else "", "summary": f"状态切换为 {status}（来源：{source}）"}, self.context)
+        emit_hub_event(
+            "astrbot_plugin_status_sync",
+            "status_sync.status_changed",
+            {
+                "status": status,
+                "source": source,
+                "umo": targets[0] if targets else "",
+                "summary": f"状态切换为 {status}（来源：{source}）",
+            },
+            self.context,
+        )
 
     # ---------- 权限远程控制 ----------
 
@@ -394,13 +410,19 @@ class StatusSyncPlugin(Star):
             if not evs:
                 return "暂无权限事件记录"
             return "\n".join(
-                f"[{e.action}] {e.source} {e.tool}「{e.pattern}」 @{e.ts}"
-                for e in evs
+                f"[{e.action}] {e.source} {e.tool}「{e.pattern}」 @{e.ts}" for e in evs
             )
         if sub in ("允许", "allow", "拒绝", "deny", "询问", "ask"):
             if len(tokens) < 3:
                 return f"用法: /机器状态 权限{sub} <工具> <模式>（如: 权限{sub} bash git push *）"
-            action = {"允许": "allow", "allow": "allow", "拒绝": "deny", "deny": "deny", "询问": "ask", "ask": "ask"}[sub]
+            action = {
+                "允许": "allow",
+                "allow": "allow",
+                "拒绝": "deny",
+                "deny": "deny",
+                "询问": "ask",
+                "ask": "ask",
+            }[sub]
             tool = tokens[2]
             pattern = " ".join(tokens[3:]) or "*"
             return self.perm_rules.set_rule(tool, pattern, action)
@@ -432,16 +454,13 @@ class StatusSyncPlugin(Star):
         req = self.serve.pending.get(pid)
         if not req:
             pending_ids = list(self.serve.pending.keys())[:10]
-            return (
-                f"未找到权限请求 {pid}（可能已过期）"
-                + (f"\n当前挂起: {pending_ids}" if pending_ids else "")
+            return f"未找到权限请求 {pid}（可能已过期）" + (
+                f"\n当前挂起: {pending_ids}" if pending_ids else ""
             )
-        ok = await asyncio.to_thread(
-            self.serve.respond, pid, response, remember
-        )
+        ok = await asyncio.to_thread(self.serve.respond, pid, response, remember)
         if ok:
             return f"已{'批准' if approve else '拒绝'}权限请求 {pid}（{req.tool}「{req.detail}」）"
-        return f"响应失败：请求可能已被处理或会话已结束"
+        return "响应失败：请求可能已被处理或会话已结束"
 
     async def _handle_encrypt(self, tokens: list[str]) -> str:
         """把密码明文就地加密成 dpapi 密文（仅当前 Windows 用户可解）"""
@@ -506,7 +525,9 @@ class StatusSyncPlugin(Star):
                 None,
             )
             bot = getattr(plat, "bot", None)
-            clients = getattr(bot, "_wsr_api_clients", None) or getattr(bot, "_api_clients", None)
+            clients = getattr(bot, "_wsr_api_clients", None) or getattr(
+                bot, "_api_clients", None
+            )
             if isinstance(clients, dict) and clients:
                 return str(next(iter(clients)))
         except Exception:  # noqa: BLE001
@@ -516,11 +537,11 @@ class StatusSyncPlugin(Star):
     async def _send_chain(self, umo: str, chain) -> bool:
         """带 self_id 直发（多连接时 context.send_message 会 ApiNotAvailable），失败回退"""
         try:
+            from astrbot.api.all import MessageType
             from astrbot.core.platform.message_session import MessageSesion
             from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import (
                 AiocqhttpMessageEvent,
             )
-            from astrbot.api.all import MessageType
 
             session = MessageSesion.from_str(umo)
             plat = next(
@@ -579,7 +600,9 @@ class StatusSyncPlugin(Star):
         out_dir = os.path.dirname(rel) or "data"
         base = os.path.splitext(os.path.basename(rel))[0] or "status_sync"
         if not os.path.isabs(out_dir):
-            out_dir = os.path.join(getattr(self, "data_root", None) or self.plugin_dir, out_dir)
+            out_dir = os.path.join(
+                getattr(self, "data_root", None) or self.plugin_dir, out_dir
+            )
         return out_dir, base
 
     async def _send_file(self, path: str, fmt: str):
@@ -587,9 +610,7 @@ class StatusSyncPlugin(Star):
         name = f"状态同步_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{fmt}"
         for umo in self._report_targets():
             try:
-                await self._send_chain(
-                    umo, MessageChain([File(name=name, file=path)])
-                )
+                await self._send_chain(umo, MessageChain([File(name=name, file=path)]))
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"发送文件到 {umo} 失败: {e}")
 
@@ -654,15 +675,21 @@ class StatusSyncPlugin(Star):
         if getattr(self, "_perm_task", None) is None:
             self.perm_monitor.load_cursor()
             self._perm_task = self._spawn("权限监控", self._perm_loop)
-        if getattr(self, "serve", None) is not None and getattr(self, "_serve_task", None) is None:
+        if (
+            getattr(self, "serve", None) is not None
+            and getattr(self, "_serve_task", None) is None
+        ):
             if getattr(self, "_serve_init_task", None) is None:
-                self._serve_init_task = self._spawn(
-                    "serve 初始化", self._init_serve
-                )
-        if self.cfg.get("ws_enabled", False) and getattr(self, "_ws_task", None) is None:
+                self._serve_init_task = self._spawn("serve 初始化", self._init_serve)
+        if (
+            self.cfg.get("ws_enabled", False)
+            and getattr(self, "_ws_task", None) is None
+        ):
             if self._ws_start():
                 self._ws_task = self._ws._task
-                logger.info(f"状态同步：WebSocket 实时推送已启用 (ws_port={self._ws.port})")
+                logger.info(
+                    f"状态同步：WebSocket 实时推送已启用 (ws_port={self._ws.port})"
+                )
 
     async def terminate(self):
         """插件卸载/重载入口：清理全部后台任务与 WebSocket/SSH 资源"""
@@ -675,11 +702,16 @@ class StatusSyncPlugin(Star):
                 return
             if await self._probe_serve_async():
                 self._serve_task = self._spawn(
-                    "serve 监听", self.serve.listen_loop, self._on_perm_request, self._get_loop()
+                    "serve 监听",
+                    self.serve.listen_loop,
+                    self._on_perm_request,
+                    self._get_loop(),
                 )
                 logger.info(f"状态同步：已连接 opencode serve ({self.serve.base_url})")
             elif self._serve_retry_task is None:
-                self._serve_retry_task = self._spawn("serve 重连", self._serve_connect_loop)
+                self._serve_retry_task = self._spawn(
+                    "serve 重连", self._serve_connect_loop
+                )
                 logger.warning("状态同步：opencode serve 暂不可达，后台轮询等待重连")
         except asyncio.CancelledError:
             raise
@@ -732,7 +764,10 @@ class StatusSyncPlugin(Star):
                     break
             if self.serve and self._serve_task is None:
                 self._serve_task = self._spawn(
-                    "serve 监听", self.serve.listen_loop, self._on_perm_request, self._get_loop()
+                    "serve 监听",
+                    self.serve.listen_loop,
+                    self._on_perm_request,
+                    self._get_loop(),
                 )
                 logger.info(f"状态同步：已连接 opencode serve ({self.serve.base_url})")
         except asyncio.CancelledError:
@@ -771,7 +806,9 @@ class StatusSyncPlugin(Star):
         while True:
             try:
                 # 每次循环重读配置，支持运行中调整且脏值不杀任务
-                interval = max(5, _cfg_int(self.cfg, "permission_check_interval_seconds", 30))
+                interval = max(
+                    5, _cfg_int(self.cfg, "permission_check_interval_seconds", 30)
+                )
             except Exception:  # noqa: BLE001
                 interval = 30
             await asyncio.sleep(interval)
@@ -784,9 +821,7 @@ class StatusSyncPlugin(Star):
                 if not events:
                     continue
                 level_cfg = self.cfg.get("permission_forward_level", "deny,ask")
-                allowed = {
-                    x.strip() for x in str(level_cfg).split(",") if x.strip()
-                }
+                allowed = {x.strip() for x in str(level_cfg).split(",") if x.strip()}
                 for ev in events:
                     if ev.action not in allowed:
                         continue
@@ -821,17 +856,20 @@ class StatusSyncPlugin(Star):
     async def _resolve_perm_session(self, ts: str) -> str:
         """权限询问时刻 → 归属 serve 会话：取 created 最晚且早于询问时刻的会话"""
         try:
-            dt = datetime.fromisoformat(ts.replace("Z", "+00:00") if ts.endswith("Z") else ts)
+            dt = datetime.fromisoformat(
+                ts.replace("Z", "+00:00") if ts.endswith("Z") else ts
+            )
             limit_ms = int(dt.timestamp() * 1000)
         except ValueError:
             return ""
         try:
-            r = await asyncio.to_thread(
-                self.serve._get_requests().get,
-                self.serve.base_url + "/session",
-                timeout=10,
-                headers=self.serve.auth,
-            )
+            import httpx
+
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(
+                    self.serve.base_url + "/session",
+                    headers=self.serve.auth,
+                )
             if r.status_code != 200:
                 return ""
             # serve 按 created 降序返回，首个 created < 询问时刻即最近创建的任务会话
@@ -860,11 +898,13 @@ class StatusSyncPlugin(Star):
                 await self._generate_and_deliver(states)
                 # WebSocket 推送全量状态快照
                 if self._ws.running:
-                    self._ws.broadcast({
-                        "type": "status",
-                        "time": datetime.now().isoformat(),
-                        "machines": states,
-                    })
+                    self._ws.broadcast(
+                        {
+                            "type": "status",
+                            "time": datetime.now().isoformat(),
+                            "machines": states,
+                        }
+                    )
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
@@ -885,16 +925,32 @@ class StatusSyncPlugin(Star):
                     summary_txt = "；".join(changes)
                     await self._broadcast("[状态同步] " + summary_txt)
                     targets = self._report_targets()
-                    is_offline = any(k in summary_txt for k in ("离线", "停止", "不可达", "down", "offline"))
-                    emit_hub_event("astrbot_plugin_status_sync", "status_sync.machine_offline" if is_offline else "status_sync.status_changed", {"changes": changes, "umo": targets[0] if targets else "", "summary": summary_txt[:260]}, self.context)
+                    is_offline = any(
+                        k in summary_txt
+                        for k in ("离线", "停止", "不可达", "down", "offline")
+                    )
+                    emit_hub_event(
+                        "astrbot_plugin_status_sync",
+                        "status_sync.machine_offline"
+                        if is_offline
+                        else "status_sync.status_changed",
+                        {
+                            "changes": changes,
+                            "umo": targets[0] if targets else "",
+                            "summary": summary_txt[:260],
+                        },
+                        self.context,
+                    )
                     # WebSocket 实时推送状态变化
                     if self._ws.running:
-                        self._ws.broadcast({
-                            "type": "state_change",
-                            "time": datetime.now().isoformat(),
-                            "changes": changes,
-                            "machines": await self.monitor.check_all(),
-                        })
+                        self._ws.broadcast(
+                            {
+                                "type": "state_change",
+                                "time": datetime.now().isoformat(),
+                                "changes": changes,
+                                "machines": await self.monitor.check_all(),
+                            }
+                        )
                     if "on_change" in self._split_cfg(
                         "file_generate_timing", "manual,scheduled,on_change"
                     ):
@@ -911,14 +967,24 @@ class StatusSyncPlugin(Star):
         return {
             "version": PLUGIN_VERSION,
             "status": "online",
-            "metrics": {"监控机器": len(machines), "当前状态": (cur or {}).get("status", "默认"), "WS推送": "开" if self._ws else "关"},
+            "metrics": {
+                "监控机器": len(machines),
+                "当前状态": (cur or {}).get("status", "默认"),
+                "WS推送": "开" if self._ws else "关",
+            },
             "actions": ["get_machines_status", "get_user_status"],
         }
 
     async def hub_action(self, action: str, params: dict | None = None) -> dict:
         if action == "get_machines_status":
             machines = getattr(self.monitor, "machines", []) or []
-            return {"ok": True, "data": {"count": len(machines), "machines": [getattr(m, "name", str(m)) for m in machines]}}
+            return {
+                "ok": True,
+                "data": {
+                    "count": len(machines),
+                    "machines": [getattr(m, "name", str(m)) for m in machines],
+                },
+            }
         if action == "get_user_status":
             cur = self._get_status_store().load_status()
             return {"ok": True, "data": cur or {}}

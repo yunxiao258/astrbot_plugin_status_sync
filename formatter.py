@@ -10,10 +10,10 @@ def _fmt_bytes(b) -> str:
     if not b:
         return "-"
     b = int(b)
-    if b >= 1024 ** 3:
-        return f"{b / 1024 ** 3:.1f}G"
-    if b >= 1024 ** 2:
-        return f"{b / 1024 ** 2:.0f}M"
+    if b >= 1024**3:
+        return f"{b / 1024**3:.1f}G"
+    if b >= 1024**2:
+        return f"{b / 1024**2:.0f}M"
     if b >= 1024:
         return f"{b / 1024:.0f}K"
     return f"{b}B"
@@ -88,7 +88,9 @@ def format_detail(state: dict) -> str:
     if rs:
         lines.append("资源: " + rs)
     if state.get("http_data"):
-        lines.append("HTTP 状态: " + json.dumps(state["http_data"], ensure_ascii=False)[:1500])
+        lines.append(
+            "HTTP 状态: " + json.dumps(state["http_data"], ensure_ascii=False)[:1500]
+        )
     for t in state.get("targets") or []:
         head = f"- {t.get('name')}: {'运行中' if t.get('running') else '未运行'}"
         if t.get("pid"):
@@ -178,19 +180,27 @@ def render_csv(states: list[dict]) -> str:
     w.writerow(["机器", "类型", "程序", "状态", "PID", "内存KB", "CLI", "最近活动"])
     for s in states:
         for t in s.get("targets") or []:
-            w.writerow([
-                s.get("name", ""), s.get("type", ""), t.get("name", ""),
-                "运行中" if t.get("running") else "未运行",
-                t.get("pid") if t.get("pid") else "",
-                t.get("mem_kb") if t.get("mem_kb") else "",
-                (t.get("cli") or "")[:100],
-                _latest_activity(t, 100),
-            ])
+            w.writerow(
+                [
+                    s.get("name", ""),
+                    s.get("type", ""),
+                    t.get("name", ""),
+                    "运行中" if t.get("running") else "未运行",
+                    t.get("pid") if t.get("pid") else "",
+                    t.get("mem_kb") if t.get("mem_kb") else "",
+                    (t.get("cli") or "")[:100],
+                    _latest_activity(t, 100),
+                ]
+            )
     return buf.getvalue()
 
 
 def write_files(
-    states: list[dict], out_dir: str, base: str, formats: list[str], detail: str = "summary"
+    states: list[dict],
+    out_dir: str,
+    base: str,
+    formats: list[str],
+    detail: str = "summary",
 ) -> dict:
     """按格式列表写入状态文件，返回 {格式: 路径}"""
     os.makedirs(out_dir, exist_ok=True)

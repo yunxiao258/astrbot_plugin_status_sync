@@ -12,8 +12,7 @@ import tempfile
 _PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(_PLUGIN_DIR))
 
-from astrbot_plugin_status_sync.monitor import Monitor
-from astrbot_plugin_status_sync.perm import (
+from astrbot_plugin_status_sync.perm import (  # noqa: E402
     PermissionMonitor,
     RuleManager,
     _tail_new_lines,
@@ -39,9 +38,9 @@ def check(name, cond):
 def test_parse_eval_line():
     print("[日志行解析]")
     line = (
-        'timestamp=2026-08-05T11:28:20.456Z level=INFO run=78077fdc '
+        "timestamp=2026-08-05T11:28:20.456Z level=INFO run=78077fdc "
         'message=evaluated permission=bash pattern="Select-Object -Last 4" '
-        'action.permission=* action.action=allow action.pattern=*'
+        "action.permission=* action.action=allow action.pattern=*"
     )
     ev = parse_eval_line(line, source="opencode.log")
     check("解析成功", ev is not None)
@@ -51,9 +50,10 @@ def test_parse_eval_line():
     check("来源", ev.source == "opencode.log")
     check("时间戳", ev.ts == "2026-08-05T11:28:20.456Z")
     check("无护栏行不解析", parse_eval_line("some random log line", "") is None)
-    check("非 evaluated 不解析",
-          parse_eval_line(
-              'timestamp=x level=INFO run=r message=hello world', "") is None)
+    check(
+        "非 evaluated 不解析",
+        parse_eval_line("timestamp=x level=INFO run=r message=hello world", "") is None,
+    )
 
 
 def test_tail_new_lines():
@@ -82,12 +82,12 @@ def test_tail_new_lines():
 
 def test_strip_jsonc():
     print("[JSONC 剥离]")
-    text = '''{
+    text = """{
   // 权限注释
   "permission": { "bash": "allow" /* 内联 */ },
   "desc": "//不是注释",
   "cmd": "C:/a//b"
-}'''
+}"""
     stripped = strip_jsonc_comments(text)
     data = json.loads(stripped)
     check("行注释剥离", data["permission"]["bash"] == "allow")
@@ -109,7 +109,10 @@ def test_rule_manager():
         # 再设 deny，同工具变对象形式
         rm.set_rule("bash", "rm *", "deny")
         txt = rm.format_rules()
-        check("对象形式保留两条", txt.count("→") == 2 and "git push *" in txt and "rm *" in txt)
+        check(
+            "对象形式保留两条",
+            txt.count("→") == 2 and "git push *" in txt and "rm *" in txt,
+        )
         # "*" 模式设置全局
         rm.set_rule("edit", "*", "ask")
         check("全局模式", "edit 「*」→ ask" in rm.format_rules())
@@ -135,14 +138,16 @@ def test_rule_manager():
         rm.set_rule("bash", "git *", "deny")
         data = rm.load()
         check("保留其他字段", data["model"] == "deepseek/deepseek-v4")
-        check("全局字符串转对象", isinstance(data["permission"]["bash"], dict)
-              and data["permission"]["bash"]["git *"] == "deny")
+        check(
+            "全局字符串转对象",
+            isinstance(data["permission"]["bash"], dict)
+            and data["permission"]["bash"]["git *"] == "deny",
+        )
         check("原全局值保留", data["permission"]["*"] == "allow")
 
 
 def test_monitor_cursor():
     print("[监控游标]")
-    import asyncio
 
     class FakeCfg:
         def get(self, key, default=None):
@@ -155,18 +160,23 @@ def test_monitor_cursor():
         log = os.path.join(d, "opencode.log")
         with open(log, "w", encoding="utf-8") as fh:
             fh.write(
-                'timestamp=t1 level=INFO run=r message=evaluated '
+                "timestamp=t1 level=INFO run=r message=evaluated "
                 'permission=bash pattern="cmd1" action.permission=* '
-                'action.action=deny action.pattern=*\n'
+                "action.action=deny action.pattern=*\n"
             )
         mon = PermissionMonitor(FakeCfg(), d)
         # 构造一个返回该路径的机器配置
-        FakeMonitor.machines = [{
-            "name": "M", "targets": [{
-                "name": "opencode",
-                "logs": [{"path": log, "lines": 5}],
-            }],
-        }]
+        FakeMonitor.machines = [
+            {
+                "name": "M",
+                "targets": [
+                    {
+                        "name": "opencode",
+                        "logs": [{"path": log, "lines": 5}],
+                    }
+                ],
+            }
+        ]
         evs = mon.poll(FakeMonitor.machines)
         check("首次 poll 出事件", len(evs) == 1 and evs[0].action == "deny")
         check("游标文件生成", os.path.exists(mon._cursor_path()))
@@ -175,9 +185,9 @@ def test_monitor_cursor():
         # 新行
         with open(log, "a", encoding="utf-8") as fh:
             fh.write(
-                'timestamp=t2 level=INFO run=r message=evaluated '
+                "timestamp=t2 level=INFO run=r message=evaluated "
                 'permission=edit pattern="app.py" action.permission=* '
-                'action.action=ask action.pattern=*\n'
+                "action.action=ask action.pattern=*\n"
             )
         evs3 = mon.poll(FakeMonitor.machines)
         check("增量出新事件", len(evs3) == 1 and evs3[0].action == "ask")
@@ -193,12 +203,17 @@ def test_monitor_cursor():
         base = 1000000000
         os.utime(p1, (base, base))
         os.utime(p2, (base + 10, base + 10))
-        FakeMonitor.machines = [{
-            "name": "M", "targets": [{
-                "name": "opencode",
-                "logs": [{"path": sub, "lines": 5}],
-            }],
-        }]
+        FakeMonitor.machines = [
+            {
+                "name": "M",
+                "targets": [
+                    {
+                        "name": "opencode",
+                        "logs": [{"path": sub, "lines": 5}],
+                    }
+                ],
+            }
+        ]
         paths = mon.log_paths(FakeMonitor.machines)
         check("目录取最新文件", len(paths) == 1 and paths[0] == p2)
 
@@ -207,29 +222,46 @@ def test_parse_sse():
     print("[SSE 解析]")
     req = parse_sse_event(
         "permission.request",
-        json.dumps({
-            "sessionID": "ses_123", "permissionID": "pid_abc",
-            "toolName": "bash", "description": "run git push",
-        }),
+        json.dumps(
+            {
+                "sessionID": "ses_123",
+                "permissionID": "pid_abc",
+                "toolName": "bash",
+                "description": "run git push",
+            }
+        ),
     )
     check("权限请求解析", req is not None)
     check("会话ID", req.session_id == "ses_123")
     check("权限ID", req.permission_id == "pid_abc")
     check("工具", req.tool == "bash")
     check("内容", req.detail == "run git push")
-    check("非权限事件忽略", parse_sse_event("message.updated", json.dumps({"type": "message.updated"})) is None)
+    check(
+        "非权限事件忽略",
+        parse_sse_event("message.updated", json.dumps({"type": "message.updated"}))
+        is None,
+    )
     check("损坏 JSON 忽略", parse_sse_event("permission.request", "not json") is None)
     # data.type 形式
-    req2 = parse_sse_event("", json.dumps({
-        "type": "permission.request", "session_id": "s", "permission_id": "p",
-        "pattern": "git *",
-    }))
-    check("data.type 形式", req2 is not None and req2.tool == "未知工具" and req2.detail == "git *")
+    req2 = parse_sse_event(
+        "",
+        json.dumps(
+            {
+                "type": "permission.request",
+                "session_id": "s",
+                "permission_id": "p",
+                "pattern": "git *",
+            }
+        ),
+    )
+    check(
+        "data.type 形式",
+        req2 is not None and req2.tool == "未知工具" and req2.detail == "git *",
+    )
 
 
 def test_secret():
     print("[凭据安全]")
-    import base64
 
     from astrbot_plugin_status_sync.secret import (
         clean_host,
@@ -272,8 +304,14 @@ def test_secret():
     # 连接器应用（token/密码解析发生在构造时）
     from astrbot_plugin_status_sync.connectors import SshConnector
 
-    sc = SshConnector({"host": "ssh://git@a.lan", "username": "root",
-                       "password": "", "private_key": None})
+    sc = SshConnector(
+        {
+            "host": "ssh://git@a.lan",
+            "username": "root",
+            "password": "",
+            "private_key": None,
+        }
+    )
     check("SSH host 剥离", sc.host == "git@a.lan")
 
 
