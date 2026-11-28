@@ -1,13 +1,13 @@
 # 凭据安全配置指南
 
-SSH 密码、WinRM 密码、HTTP token 等敏感字段**不要明文**写在 `data/machines.json` 里。
+SSH 密码、WinRM 密码、HTTP token 等敏感字段**不要明文**写在 `data/plugin_data/astrbot_plugin_status_sync/data/machines.json` 里。
 本指南覆盖 Windows 宿主 / Linux 裸机 / Docker 三种部署方式的凭据配置方案。
 
 ---
 
 ## 1. 威胁模型
 
-- 机器配置 `data/machines.json` 与 AstrBot 同机存放。
+- 机器配置 `data/plugin_data/astrbot_plugin_status_sync/data/machines.json` 与 AstrBot 同机存放。
 - Windows 宿主：插件启动会自动执行 `icacls`，把该文件 ACL 收紧为
   **仅当前用户 + SYSTEM 可读**，挡住其他系统用户。
 - Linux / Docker：请自行 `chmod 600 machines.json`（见 §5）。

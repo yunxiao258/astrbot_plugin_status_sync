@@ -74,7 +74,7 @@ AstrBot 插件：同步电脑端 opencode / mimocode / openclaw 等程序运行�
 
 ## 机器配置
 
-编辑 `data/machines.json`（不存在时使用内置默认配置，检测本机 opencode/mimocode/openclaw）：
+编辑 `data/plugin_data/astrbot_plugin_status_sync/data/machines.json`（不存在时使用内置默认配置，检测本机 opencode/mimocode/openclaw）：
 
 ```json
 {
@@ -137,7 +137,7 @@ AstrBot 插件：同步电脑端 opencode / mimocode / openclaw 等程序运行�
 
 ## 凭据安全（重要）
 
-SSH 密码、WinRM 密码、HTTP token 等敏感字段**不要明文**写在 `data/machines.json` 里。
+SSH 密码、WinRM 密码、HTTP token 等敏感字段**不要明文**写在 `data/plugin_data/astrbot_plugin_status_sync/data/machines.json` 里。
 插件启动时会自动用 Windows ACL 收紧该文件权限（仅当前用户与 SYSTEM 可读），但同权限进程仍可能读取。
 
 字段支持以下前缀（`password` / `token` / `private_key` 通用）：
@@ -240,7 +240,7 @@ remote_task 下发的任务执行中，opencode 若需要对某工具请求权�
 | `state_change_interval_seconds` | 状态变化检测间隔（秒，默认 60，最小 10） |
 | `report_groups` | 播报目标 UMO（如 `default:GroupMessage:1234567890`），逗号分隔；留空播到最近使用 `/机器状态` 的会话 |
 | `status_file_enabled` | 是否启用状态文件输出 |
-| `status_file` | 状态文件路径（相对插件目录，默认 `data/status_sync.json`），文件名作为各格式文件的基础名 |
+| `status_file` | 状态文件路径（相对插件数据目录 `data/plugin_data/astrbot_plugin_status_sync/`，默认 `data/status_sync.json`），文件名作为各格式文件的基础名 |
 | `file_formats` | 生成的文件格式（`json/md/txt/csv`，逗号分隔，默认全部；留空不生成文件） |
 | `file_delivery` | 送达方式（`text`=文本消息、`file`=文件消息、`local`=仅本地保存，逗号分隔，可组合） |
 | `file_detail` | 文件内容粒度（`summary`=概览摘要 / `full`=全量详情，默认 summary） |
@@ -252,7 +252,7 @@ remote_task 下发的任务执行中，opencode 若需要对某工具请求权�
 | `opencode_config_file` | opencode 全局配置文件路径（默认 `%USERPROFILE%/.config/opencode/opencode.jsonc`） |
 | `opencode_serve_url` | opencode serve 服务地址（如 `http://127.0.0.1:4096`），留空不启用实时批准 |
 | `opencode_serve_username` / `opencode_serve_password` | serve HTTP Basic Auth（可选） |
-| `machines_config_file` | 机器配置路径（相对插件目录，默认 `data/machines.json`） |
+| `machines_config_file` | 机器配置路径（相对插件数据目录 `data/plugin_data/astrbot_plugin_status_sync/`，默认 `data/machines.json`） |
 | `extra_words` | 快捷状态词库扩展（逗号分隔，支持纯词或「词:说明」，如 `摸鱼:休息一下`） |
 | `notify_enabled` | 状态变更实时通知开关（状态切换时推送，默认关） |
 | `notify_targets` | 状态变更通知目标群 UMO（如 `default:GroupMessage:1234567890`），逗号分隔 |
@@ -263,7 +263,7 @@ remote_task 下发的任务执行中，opencode 若需要对某工具请求权�
 
 ## 数据存储
 
-插件数据保存在插件目录 `data/` 下：
+插件数据通过 `StarTools.get_data_dir()` 保存在 `data/plugin_data/astrbot_plugin_status_sync/data/` 下：
 
 | 文件 | 说明 |
 | --- | --- |

@@ -64,7 +64,7 @@ def _cfg_int(cfg, key: str, default: int) -> int:
         return default
 
 
-PLUGIN_VERSION = "1.5.1"
+PLUGIN_VERSION = "1.5.2"
 
 
 @register(
@@ -89,6 +89,7 @@ class StatusSyncPlugin(Star):
                 "astrbot_plugin_status_sync",
             )
         os.makedirs(os.path.join(self.data_root, "data"), exist_ok=True)
+        # 仅只读迁移历史旧版数据至 StarTools.get_data_dir()（data/plugin_data/<plugin_name>），所有写入均严格位于标准数据目录
         _legacy_data = os.path.join(self.plugin_dir, "data")
         if os.path.isdir(_legacy_data) and os.path.abspath(_legacy_data) != os.path.join(self.data_root, "data"):
             import shutil

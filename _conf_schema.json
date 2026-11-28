@@ -40,7 +40,7 @@
     "default": true
   },
   "status_file": {
-    "description": "状态文件输出路径（相对插件目录），文件名作为各格式文件的基础名",
+    "description": "状态文件输出路径（相对插件数据目录 data/plugin_data/astrbot_plugin_status_sync/），文件名作为各格式文件的基础名",
     "type": "string",
     "default": "data/status_sync.json"
   },
@@ -120,7 +120,7 @@
     "default": ""
   },
   "machines_config_file": {
-    "description": "机器配置 JSON 文件路径（相对插件目录），文件不存在时使用内置默认配置",
+    "description": "机器配置 JSON 文件路径（相对插件数据目录 data/plugin_data/astrbot_plugin_status_sync/），文件不存在时使用内置默认配置",
     "type": "string",
     "default": "data/machines.json"
   },
