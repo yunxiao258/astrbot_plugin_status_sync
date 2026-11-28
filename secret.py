@@ -18,11 +18,6 @@ import os
 import sys
 from ctypes import POINTER, Structure, byref, c_ubyte, c_ulong, cast, create_string_buffer
 
-try:
-    import machine
-except ImportError:
-    pass
-
 
 class DATA_BLOB(Structure):
     _fields_ = [("cbData", c_ulong), ("pbData", POINTER(c_ubyte))]

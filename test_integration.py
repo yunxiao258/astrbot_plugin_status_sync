@@ -1,4 +1,4 @@
-﻿"""astrbot_plugin_status_sync 集成测试：命令分发、错误分支、播报逻辑。
+"""astrbot_plugin_status_sync 集成测试：命令分发、错误分支、播报逻辑。
 
 运行：python test_integration.py
 需要 venv 中的 astrbot 包（@register 装饰器依赖），不连接远程机器。

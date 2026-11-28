@@ -28,7 +28,7 @@ from astrbot.api import AstrBotConfig, logger
 from astrbot.api.all import MessageChain
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.message_components import File, Plain
-from astrbot.api.star import Context, Star, register
+from astrbot.api.star import Context, Star, StarTools, register
 
 from .formatter import (
     format_detail,
@@ -68,7 +68,7 @@ def _cfg_int(cfg, key: str, default: int) -> int:
     "astrbot_plugin_status_sync",
     "云晓",
     "同步电脑端 opencode / mimocode / openclaw 等程序运行状态",
-    "1.4.1",
+    "1.5.0",
     repo="https://github.com/yunxiao258/astrbot_plugin_status_sync",
 )
 class StatusSyncPlugin(Star):
@@ -77,7 +77,27 @@ class StatusSyncPlugin(Star):
         super().__init__(context)
         self.cfg = config
         self.plugin_dir = os.path.dirname(os.path.abspath(__file__))
-        self.monitor = Monitor(config, self.plugin_dir)
+        try:
+            self.data_root = os.path.abspath(str(StarTools.get_data_dir("astrbot_plugin_status_sync")))
+        except Exception:
+            self.data_root = os.path.join(
+                os.path.dirname(os.path.dirname(self.plugin_dir)),
+                "plugin_data",
+                "astrbot_plugin_status_sync",
+            )
+        os.makedirs(os.path.join(self.data_root, "data"), exist_ok=True)
+        _legacy_data = os.path.join(self.plugin_dir, "data")
+        if os.path.isdir(_legacy_data) and os.path.abspath(_legacy_data) != os.path.join(self.data_root, "data"):
+            import shutil
+            try:
+                for _fn in os.listdir(_legacy_data):
+                    _sp = os.path.join(_legacy_data, _fn)
+                    _dp = os.path.join(self.data_root, "data", _fn)
+                    if os.path.isfile(_sp) and not os.path.exists(_dp):
+                        shutil.copy2(_sp, _dp)
+            except Exception:
+                pass
+        self.monitor = Monitor(config, self.data_root)
         self._task: asyncio.Task | None = None
         self._change_task: asyncio.Task | None = None
         self._perm_task: asyncio.Task | None = None
@@ -88,7 +108,7 @@ class StatusSyncPlugin(Star):
         self._recent_sessions: list[str] = []
         self._loop = None
         # 快捷状态与在线时长统计（惰性初始化，兼容测试用 __new__ 构造）
-        self.status_store = StatusStore(self.plugin_dir)
+        self.status_store = StatusStore(self.data_root)
         self._status_debounce = NotifyDebounce()
         # WebSocket 实时推送
         self._ws = WsHub(
@@ -96,7 +116,7 @@ class StatusSyncPlugin(Star):
             config.get("ws_token", "") or "",
         )
         # 权限远程控制
-        self.perm_monitor = PermissionMonitor(config, self.plugin_dir)
+        self.perm_monitor = PermissionMonitor(config, self.data_root)
         cfg_file = config.get("opencode_config_file", "%USERPROFILE%/.config/opencode/opencode.jsonc")
         self.perm_rules = RuleManager(os.path.expandvars(os.path.expanduser(cfg_file)))
         serve_url = config.get("opencode_serve_url", "") or ""
@@ -222,7 +242,7 @@ class StatusSyncPlugin(Star):
         """惰性获取状态存储（兼容测试用 __new__ 构造的实例）"""
         store = getattr(self, "status_store", None)
         if store is None:
-            store = StatusStore(self.plugin_dir)
+            store = StatusStore(getattr(self, "data_root", None) or self.plugin_dir)
             self.status_store = store
         return store
 
@@ -555,7 +575,7 @@ class StatusSyncPlugin(Star):
         out_dir = os.path.dirname(rel) or "data"
         base = os.path.splitext(os.path.basename(rel))[0] or "status_sync"
         if not os.path.isabs(out_dir):
-            out_dir = os.path.join(self.plugin_dir, out_dir)
+            out_dir = os.path.join(getattr(self, "data_root", None) or self.plugin_dir, out_dir)
         return out_dir, base
 
     async def _send_file(self, path: str, fmt: str):
